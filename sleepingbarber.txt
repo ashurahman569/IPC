@@ -1,0 +1,32 @@
+// Shared resources
+mutex chair_mutex = 1;           // Protects the waiting chair count
+semaphore customers = 0;         // Tracks waiting customers (Barber sleeps on this)
+semaphore barber = 0;            // Tracks available barbers (Customer waits on this)
+int waiting_chairs = 0;          // Count of customers currently waiting
+int TOTAL_CHAIRS = 5;
+
+void barber_process() {
+    while (true) {
+        wait(customers);          // Sleep until a customer arrives
+        wait(chair_mutex);        // Lock chair count to modify it
+        waiting_chairs--;         // Customer leaves the waiting chair
+        signal(barber);           // Tell the customer the barber is ready
+        signal(chair_mutex);      // Release chair count lock
+        
+        cut_hair();               // Cut hair (outside critical section)
+    }
+}
+
+void customer_process() {
+    wait(chair_mutex);            // Check available chairs safely
+    if (waiting_chairs < TOTAL_CHAIRS) {
+        waiting_chairs++;
+        signal(customers);        // Wake up barber if sleeping
+        signal(chair_mutex);      // Release chair count lock
+        
+        wait(barber);             // Wait if the barber is busy cutting hair
+        get_haircut();
+    } else {
+        signal(chair_mutex);      // Shop is full, release lock and leave
+    }
+}

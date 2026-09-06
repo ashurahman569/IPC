@@ -1,0 +1,21 @@
+// Shared resources
+semaphore chopsticks[5] = {1, 1, 1, 1, 1}; // One semaphore per chopstick
+
+void philosopher(int i) {
+    while (true) {
+        think();
+        
+        if (i % 2 == 0) {
+            wait(chopsticks[(i + 1) % 5]); // Pick up right
+            wait(chopsticks[i]);           // Pick up left
+        } else {
+            wait(chopsticks[i]);           // Pick up left
+            wait(chopsticks[(i + 1) % 5]); // Pick up right
+        }
+        
+        eat();
+        
+        signal(chopsticks[i]);
+        signal(chopsticks[(i + 1) % 5]);
+    }
+}

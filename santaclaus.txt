@@ -1,0 +1,40 @@
+Santa sleeps until all 9 reindeer return, or 3 elves are stuck. 
+Reindeer have priority because Christmas cannot be delayed.
+
+// Shared resources
+mutex santa_mutex = 1;
+semaphore santa_sleep = 0;
+semaphore reindeer_sem = 0;
+semaphore elf_sem = 0;
+int reindeer_count = 0;
+int elf_count = 0;
+
+void santa() {
+    while (true) {
+        wait(santa_sleep);        // Sleep until woken up by elves or reindeer
+        wait(santa_mutex);
+        
+        if (reindeer_count == 9) {
+            prep_sleigh();
+            for(int i=0; i<9; i++) signal(reindeer_sem); // Release reindeer
+            reindeer_count = 0;
+        } else if (elf_count == 3) {
+            help_elves();
+            for(int i=0; i<3; i++) signal(elf_sem);      // Release elves
+            elf_count = 0;
+        }
+        
+        signal(santa_mutex);
+    }
+}
+
+void reindeer() {
+    wait(santa_mutex);
+    reindeer_count++;
+    if (reindeer_count == 9) {
+        signal(santa_sleep);      // Last reindeer wakes Santa
+    }
+    signal(santa_mutex);
+    
+    wait(reindeer_sem);           // Wait for Santa to hitch to sleigh
+}

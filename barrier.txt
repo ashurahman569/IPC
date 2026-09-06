@@ -1,0 +1,64 @@
+You are asked to create a scenario where multiple threads perform "Phase 1" of a task, 
+but none of them are allowed to move onto "Phase 2" until every single thread 
+has completed Phase 1.Core Mechanics to Remember:A shared tracker variable (counter) 
+keeps track of how many threads arrived.A mutex protects that counter.
+A barrier_sem (initialized to 0) blocks all arriving threads.
+The very last thread to arrive is responsible for calling sem_post to wake up everyone else.
+
+#include <iostream>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
+
+const int TOTAL_THREADS = 4;
+int arrived_count = 0;
+
+sem_t counter_mutex;
+sem_t barrier_sem;
+
+void* worker(void* arg) {
+    int id = *(int*)arg;
+    delete (int*)arg;
+
+    // --- PHASE 1 ---
+    std::cout << "Thread " << id << " completed Phase 1 initialization.\n";
+    sleep(id); // Simulating varying workloads
+
+    // Check-in at the barrier
+    sem_wait(&counter_mutex);
+    arrived_count++;
+    
+    if (arrived_count == TOTAL_THREADS) {
+        // Last thread arrives! Wake up the other N-1 threads
+        for (int i = 0; i < TOTAL_THREADS - 1; i++) {
+            sem_post(&barrier_sem);
+        }
+        sem_post(&counter_mutex); // Unlock mutex before continuing
+    } else {
+        sem_post(&counter_mutex); // Must unlock mutex before sleeping!
+        sem_wait(&barrier_sem);   // Wait here until the last thread releases us
+    }
+
+    // --- PHASE 2 ---
+    std::cout << "Thread " << id << " crossed the barrier and started Phase 2 execution.\n";
+    
+    return nullptr;
+}
+
+int main() {
+    sem_init(&counter_mutex, 0, 1);
+    sem_init(&barrier_sem, 0, 0); // Block by default
+
+    pthread_t threads[TOTAL_THREADS];
+    for (int i = 0; i < TOTAL_THREADS; i++) {
+        pthread_create(&threads[i], nullptr, worker, new int(i + 1));
+    }
+
+    for (int i = 0; i < TOTAL_THREADS; i++) {
+        pthread_join(threads[i], nullptr);
+    }
+
+    sem_destroy(&counter_mutex);
+    sem_destroy(&barrier_sem);
+    return 0;
+}

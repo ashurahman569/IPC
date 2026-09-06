@@ -1,0 +1,24 @@
+// Reader
+wait(mutex);          // Secure access to read_count
+read_count++;
+if (read_count == 1) {
+    wait(wrt);        // First reader locks out writers
+}
+signal(mutex);        // Release read_count access
+
+// --- READING HAPPENS HERE ---
+
+wait(mutex);          // Secure access to read_count
+read_count--;
+if (read_count == 0) {
+    signal(wrt);      // Last reader allows writers in
+}
+signal(mutex);        // Release read_count access
+
+
+// Writer
+wait(wrt);            // Request exclusive access to shared data
+
+// --- WRITING HAPPENS HERE ---
+
+signal(wrt);          // Release exclusive access

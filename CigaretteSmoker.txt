@@ -1,0 +1,32 @@
+// Shared resources
+semaphore tobacco = 0, paper = 0, match = 0;
+semaphore smoker_tobacco = 0, smoker_paper = 0, smoker_match = 0;
+mutex table_mutex = 1;
+bool has_tobacco = false, has_paper = false, has_match = false;
+
+// Pusher for Tobacco (Similar pushers exist for Paper and Match)
+void pusher_tobacco() {
+    while (true) {
+        wait(tobacco);
+        wait(table_mutex);
+        if (has_paper) {
+            has_paper = false;
+            signal(smoker_match); // Paper + Tobacco = Match smoker wakes up
+        } else if (has_match) {
+            has_match = false;
+            signal(smoker_paper); // Match + Tobacco = Paper smoker wakes up
+        } else {
+            has_tobacco = true;
+        }
+        signal(table_mutex);
+    }
+}
+
+// The Smoker who has Match (needs Tobacco and Paper)
+void smoker_with_match() {
+    while (true) {
+        wait(smoker_match);      // Waiting for the pushers to wake them up
+        smoke();
+        signal(agent_semaphore); // Tell agent to put next ingredients
+    }
+}
